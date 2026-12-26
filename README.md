@@ -105,3 +105,17 @@ If you have a matissewifi doing kiosk duty and you tried something that worked (
 - Getting the WebView to render faster (any `WebSettings` incantations we missed)
 - Alternative kiosk apps that work on pre-Android-8 LineageOS
 - Hardware-accelerated video playback tricks
+
+## Update (December 2026): Deep Efficiency & Stability Pass
+
+After running 24/7 in production, a live audit uncovered and resolved several hidden bottlenecks on MSM8226 / Linux 3.4:
+
+- **Persistent 4-Core `interactive` CPU:** `mpdecision` was re-starting after boot and turning off cores 1–3. The daemon now stops `mpdecision` whenever detected and locks all 4 cores online (`0-3`) on `interactive` (scaling down to 300 MHz when idle).
+- **Adaptive Wi-Fi `power_save`:** Keeping `power_save off` 24/7 caused a `qcom_rx_wakelock` suspend-abort storm (>54,000 wakeups in 13h). Switching `power_save off` when `Awake` and `on` when `Dozing` restored deep sleep.
+- **I/O & ZRAM:** `noop` eMMC scheduler (`read_ahead_kb=128`, `iostats=0`, `add_random=0`) + `vm.page-cluster=0` on `lz4` ZRAM.
+- **eMMC Flash Wear Protection & SELinux:** High-frequency 15s/60s telemetry JSON/state writes moved to RAM (`tmpfs`) with `u:object_r:shell_data_file:s0` SELinux labeling.
+- **Anti-"Spicy Pillow" Battery Protection:** 55%–70% charge window via `batt_slate_mode` (4350 mV emergency ceiling) + automatic safe shutdown at `<= 18%` when unplugged + thermal charge inhibit (`>= 38°C`).
+- **Kiosk App (`MainActivity.java`):**
+  - `1x Back` for browser history, `3x Home` to return to dashboard root, `5x Back` for admin PIN.
+  - `RENDERER_PRIORITY_IMPORTANT` + `onRenderProcessGone()` silent WebView recovery + daily 04:00 cache/page refresh.
+- **Bloatware Cleanup:** Disabled unused background packages (`de.ozerov.fully`, `deskclock`, `printspooler`, `updater`, `phone`, `contacts`, etc.) to free RAM.
